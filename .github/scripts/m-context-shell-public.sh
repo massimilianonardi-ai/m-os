@@ -157,6 +157,28 @@ set -eu
   context pkg=context-a@1
   [ "$(command -v alpha)" = "$m_PKG_DIR/context-a@1/cmd/alpha" ]
   ./m sh -ec ". \"\$m_LIB_DIR/sys/sh/core.lib.sh\"; [ \"\$(command -v alpha)\" = \"\$m_PKG_DIR/context-a@1/cmd/alpha\" ]; context pkg=context-b@1; [ \"\$(command -v beta)\" = \"\$m_PKG_DIR/context-b@1/cmd/beta\" ]; ! command -v alpha >/dev/null 2>&1" || exit 41
+  # A child must preserve the already resolved, most-recent-first order.
+  for count in 0 1 2 3
+  do
+    case "$count" in
+      0) context; expected_packages= ;;
+      1) context pkg=context-a@1; expected_packages=context-a@1 ;;
+      2) context pkg=context-a@1 pkg=context-b@1
+         expected_packages=$(printf "%s\\n" context-b@1 context-a@1) ;;
+      3) context pkg=context-a@1 pkg=context-b@1 pkg=context-d@1
+         expected_packages=$(printf "%s\\n" context-d@1 context-b@1 context-a@1) ;;
+    esac
+    [ "$m_CONTEXT_PACKAGES" = "$expected_packages" ]
+    [ "$(./m sh -c "printf \"%s\" \"\$m_CONTEXT_PACKAGES\"")" = "$expected_packages" ]
+    [ "$(./m sh -c "printf \"%s\" \"\$m_CONTEXT_PATH_PREFIX\"")" = "$m_CONTEXT_PATH_PREFIX" ]
+    ( _context_envelope_validate; [ "$m_CONTEXT_PACKAGES" = "$expected_packages" ] )
+  done
+  # The correction must not permit two versions of the same package.
+  saved_order_envelope=$m_CONTEXT_ENVELOPE
+  m_CONTEXT_ENVELOPE=$(printf "%s\\n" "$saved_order_envelope" package=context-a@2)
+  if ./m sh -c "exit 0" >/dev/null 2>&1; then exit 53; fi
+  m_CONTEXT_ENVELOPE=$saved_order_envelope
+  context pkg=context-a@1
   before_profile=$m_STATE_SYS_DIR
   before_context_path=$PATH
   if context system=not-managed; then exit 42; fi

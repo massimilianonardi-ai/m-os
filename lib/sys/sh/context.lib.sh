@@ -745,8 +745,8 @@ _context_envelope_validate()
         case "$_context_envelope_package_ids$_context_envelope_newline" in
           *"$_context_envelope_newline$_context_envelope_package$_context_envelope_newline"*) return 1 ;;
         esac
-        _context_operand_append "$_context_envelope_packages" "pkg=$_context_envelope_package"
-        _context_envelope_packages=$_context_operand_buffer
+        # Envelope order is most-recent-first; the resolver prepends operands.
+        _context_envelope_packages="pkg=$_context_envelope_package${_context_envelope_packages:+$_context_envelope_newline$_context_envelope_packages}"
         _context_operand_append "$_context_envelope_package_ids" "$_context_envelope_package"
         _context_envelope_package_ids=$_context_operand_buffer
         _context_envelope_phase=8
