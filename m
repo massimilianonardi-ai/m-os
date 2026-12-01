@@ -314,6 +314,9 @@ log()
 
 #-------------------------------------------------------------------------------
 
+# only sh and bash sets to load this file, set an env to check, (at beginning of this file) if loaded from bash init then source original bashrc
+# remove aliases in any case
+# remove zsh support
 shell()
 {
   : "${SHELL:=sh}"
@@ -332,47 +335,6 @@ shell()
       exec "$SHELL" --rcfile "$shell_conf_dir/bash/bashrc" "$@"
       ;;
 
-    zsh)
-      unset m_SHELL_ZDOTDIR
-
-      if [ "${ZDOTDIR+x}" = "x" ]
-      then
-        m_SHELL_ZDOTDIR="$ZDOTDIR"
-        export -- m_SHELL_ZDOTDIR
-      fi
-
-      shell_home_dir="$(command -- state-path user sys shell home)" || return 1
-      shell_zdotdir_init="$shell_home_dir/zsh"
-      command -p -- mkdir -p "$shell_zdotdir_init" || return 1
-
-      for shell_zdotfile in .zshenv .zprofile .zshrc
-      do
-        shell_zdottmp="$shell_zdotdir_init/$shell_zdotfile.$$"
-
-        if ! printf -- '. "$(state-path system sys shell conf)/zsh/%s"\n' "$shell_zdotfile" > "$shell_zdottmp"
-        then
-          command -p -- rm -f "$shell_zdottmp" 2>/dev/null
-          return 1
-        fi
-
-        if ! command -p -- mv -f "$shell_zdottmp" "$shell_zdotdir_init/$shell_zdotfile"
-        then
-          command -p -- rm -f "$shell_zdottmp" 2>/dev/null
-          return 1
-        fi
-      done
-
-      m_SHELL_ZDOTDIR_INIT="$shell_zdotdir_init"
-      export -- m_SHELL_ZDOTDIR_INIT
-
-      ZDOTDIR="$m_SHELL_ZDOTDIR_INIT"
-      export -- ZDOTDIR
-
-      unset shell_conf_dir shell_home_dir shell_zdotdir_init shell_zdotfile shell_zdottmp
-
-      exec "$SHELL" "$@"
-      ;;
-
     sh | dash | ash)
       m_SHELL_ENV="${ENV-}"
       export -- m_SHELL_ENV
@@ -385,7 +347,7 @@ shell()
       ;;
 
     *)
-      unset shell_conf_dir
+    # log that there is no support for m functions
       exec "$SHELL" "$@"
       ;;
   esac
