@@ -1,6 +1,44 @@
 #!/bin/sh
 
 #-------------------------------------------------------------------------------
+# SHELL EXECUTION CHECK
+#-------------------------------------------------------------------------------
+
+if [ -n "$m_SHELL_NAME" ]
+then
+  case "$m_SHELL_NAME" in
+    bash)
+      if [ -r "$HOME/.bashrc" ]
+      then
+        . "$HOME/.bashrc"
+      fi
+
+      \builtin shopt -u expand_aliases
+
+      PS1="\[$(tput setaf 7)$(tput bold)\]${m_SHELL_NAME}\[$(tput sgr0)$(tput setaf 2)\] \u\[$(tput setaf 7)\]@\[$(tput setaf 2)\]\h\[$(tput setaf 7)\]:\[$(tput setaf 2)\]\w\[$(tput setaf 4)\] \\\$\[$(tput sgr0)\] "
+    ;;
+
+    sh | dash | ash)
+      if [ -n "${m_SHELL_ENV-}" ] && [ -r "$m_SHELL_ENV" ]
+      then
+        . "$m_SHELL_ENV"
+      fi
+
+      unset m_SHELL_ENV
+
+      \unalias -a
+
+      PS1="${m_SHELL_NAME} $(uname -n):\${PWD}\$ "
+    ;;
+  esac
+
+  if [ -n "$m_SHELL_EXT" ] && [ -f "$m_SHELL_EXT" ] && [ -r "$m_SHELL_EXT" ]
+  then
+    . "$m_SHELL_EXT"
+  fi
+fi
+
+#-------------------------------------------------------------------------------
 # FUNCTIONS
 #-------------------------------------------------------------------------------
 
@@ -325,31 +363,30 @@ shell()
   export -- m_SHELL_NAME
   printf -- '%s\n' "$(tput setaf 2)$(tput bold)${m_SHELL_NAME}$(tput sgr0)" >&2
 
-  shell_conf_dir="$(command -- state-path system sys shell conf)" || return 1
-
+  # custom extra shell bootstrap file
   : "${m_SHELL_EXT:=}"
   export m_SHELL_EXT
 
-  case "${SHELL##*/}" in
+  case "$m_SHELL_NAME" in
     bash)
-      exec "$SHELL" --rcfile "$shell_conf_dir/bash/bashrc" "$@"
-      ;;
+      exec "$SHELL" --rcfile "$m_BOOTSTRAP_BIN" "$@"
+    ;;
 
     sh | dash | ash)
       m_SHELL_ENV="${ENV-}"
       export -- m_SHELL_ENV
 
-      ENV="$shell_conf_dir/sh/env"
+      ENV="$m_BOOTSTRAP_BIN"
       export -- ENV
 
-      unset shell_conf_dir
+      # unset shell_conf_dir
       exec "$SHELL" "$@"
-      ;;
+    ;;
 
     *)
-    # log that there is no support for m functions
+      # log that there is no support for m functions
       exec "$SHELL" "$@"
-      ;;
+    ;;
   esac
 }
 
@@ -496,34 +533,45 @@ export_readonly m_BOOTSTRAP_BIN m_ROOT
 # SYSTEM VARIABLES
 #-------------------------------------------------------------------------------
 
-export_readonly m_BIN_DIR="$m_ROOT/bin"
-export_readonly m_BIN_SYS_DIR="$m_BIN_DIR/sys"
-export_readonly m_BIN_SYS_OSARCH_DIR="$m_BIN_DIR/sys-osarch"
-export_readonly m_BIN_EXT_DIR="$m_BIN_DIR/ext"
-export_readonly m_BIN_EXT_OSARCH_DIR="$m_BIN_DIR/ext-osarch"
-export_readonly m_LIB_DIR="$m_ROOT/lib"
-export_readonly m_PKG_DIR="$m_ROOT/pkg"
-export_readonly m_RES_DIR="$m_ROOT/res"
-export_readonly m_LANG_DIR="$m_RES_DIR/sys/lang"
-export_readonly m_SRC_DIR="$m_ROOT/src"
+export_readonly m_SYS_DIR="$m_ROOT/sys"
 
-export_readonly PAGER="pager"
-
-export_readonly m_LANGUAGE_FALLBACK="en_US"
+export_readonly m_SYS_ENV_FILE="$m_SYS_DIR/env"
+export_readonly m_SYS_BIN_DIR="$m_SYS_DIR/bin"
+export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib"
+export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang"
+export_readonly m_LANG_FALLBACK="en_US"
 export_readonly m_TEXT_ENCODING="UTF-8"
-export_readonly m_LANG_CURRENT_DIR="$m_LANG_DIR/current"
-export_readonly m_LANG_FALLBACK_DIR="$m_LANG_DIR/$m_LANGUAGE_FALLBACK"
 
-export_readonly m_STATE_DIR="$m_ROOT/state"
-m_STATE_SYS_DIR="$m_STATE_DIR/system/current"
-export m_STATE_SYS_DIR
-m_STATE_USER_DIR="$m_STATE_DIR/user/default"
-export m_STATE_USER_DIR
-m_CONTEXT_USER_IDENTITY=default
-m_CONTEXT_LOCALE=
-export m_CONTEXT_USER_IDENTITY m_CONTEXT_LOCALE
 
-export -- m_LOG_LEVEL
+
+# export_readonly m_BIN_DIR="$m_ROOT/bin"
+# export_readonly m_BIN_SYS_DIR="$m_BIN_DIR/sys"
+# export_readonly m_BIN_SYS_OSARCH_DIR="$m_BIN_DIR/sys-osarch"
+# export_readonly m_BIN_EXT_DIR="$m_BIN_DIR/ext"
+# export_readonly m_BIN_EXT_OSARCH_DIR="$m_BIN_DIR/ext-osarch"
+# export_readonly m_LIB_DIR="$m_ROOT/lib"
+# export_readonly m_PKG_DIR="$m_ROOT/pkg"
+# export_readonly m_RES_DIR="$m_ROOT/res"
+# export_readonly m_LANG_DIR="$m_RES_DIR/sys/lang"
+# export_readonly m_SRC_DIR="$m_ROOT/src"
+#
+# export_readonly PAGER="pager"
+#
+# export_readonly m_LANGUAGE_FALLBACK="en_US"
+# export_readonly m_TEXT_ENCODING="UTF-8"
+# export_readonly m_LANG_CURRENT_DIR="$m_LANG_DIR/current"
+# export_readonly m_LANG_FALLBACK_DIR="$m_LANG_DIR/$m_LANGUAGE_FALLBACK"
+#
+# export_readonly m_STATE_DIR="$m_ROOT/state"
+# m_STATE_SYS_DIR="$m_STATE_DIR/system/current"
+# export m_STATE_SYS_DIR
+# m_STATE_USER_DIR="$m_STATE_DIR/user/default"
+# export m_STATE_USER_DIR
+# m_CONTEXT_USER_IDENTITY=default
+# m_CONTEXT_LOCALE=
+# export m_CONTEXT_USER_IDENTITY m_CONTEXT_LOCALE
+#
+# export -- m_LOG_LEVEL
 
 #-------------------------------------------------------------------------------
 # LOAD CORE LIB
@@ -555,15 +603,23 @@ export -- m_LOG_LEVEL
 # then
 #   . "$m_STATE_SYS_DIR/sys/environment/cache/env-osarch" || fatal execution execution-failed operation global-environment
 # fi
+#
+# PATH=$m_BIN_SYS_OSARCH_DIR:$m_BIN_SYS_DIR:$m_BIN_EXT_OSARCH_DIR:$m_BIN_EXT_DIR${PATH:+:$PATH}
+# export -- PATH
 
-PATH=$m_BIN_SYS_OSARCH_DIR:$m_BIN_SYS_DIR:$m_BIN_EXT_OSARCH_DIR:$m_BIN_EXT_DIR${PATH:+:$PATH}
+if [ -f "$m_SYS_ENV_FILE" ]
+then
+  . "$m_SYS_ENV_FILE" || fatal execution execution-failed operation global-environment
+fi
+
+PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
 export -- PATH
 
 #-------------------------------------------------------------------------------
 # EXECUTE
 #-------------------------------------------------------------------------------
 
-unset m_COMMAND_BIN
+# unset m_COMMAND_BIN
 
 if [ "$#" -eq 0 ]
 then
@@ -571,6 +627,7 @@ then
   exit "$?"
 fi
 
+# prevent loop, but not immune to hard links...maybe it's better to remove it!!!
 if m_COMMAND_RESOLVED="$(command -v -- "$1" 2>/dev/null)" && [ "${m_COMMAND_RESOLVED#*/}" != "$m_COMMAND_RESOLVED" ] && readpathce "m_COMMAND_RESOLVED" "$m_COMMAND_RESOLVED"
 then
   [ "$m_COMMAND_RESOLVED" != "$m_BOOTSTRAP_BIN" ] || fatal filesystem path-invalid command-original "$1" command-resolved "$m_COMMAND_RESOLVED"
