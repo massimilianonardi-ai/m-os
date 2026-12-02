@@ -60,6 +60,7 @@ case "$_m_load_mode" in
     if [ -n "${BASH_VERSION-}" ] && { { [ -n "${BASH_SOURCE-}" ] && [ "$BASH_SOURCE" != "$0" ]; } || (return 0 2>/dev/null); }
     then
       printf '%s\n' 'm: implicit sourcing; set m_LOAD_MODE=lib' >&2
+      unset _m_load_mode
       return 1 2>/dev/null || exit 1
     fi
 
@@ -77,12 +78,14 @@ case "$_m_load_mode" in
     if [ -z "${m_BOOTSTRAP_BIN-}" ] || [ -z "${m_ROOT-}" ] || [ "$m_ROOT" != "${m_BOOTSTRAP_BIN%/*}" ]
     then
       printf '%s\n' 'm: load mode lib|shell requires m_BOOTSTRAP_BIN to be defined and coherent with m_ROOT' >&2
+      unset _m_load_mode
       return 1 2>/dev/null || exit 1
     fi
   ;;
 
   *)
     printf '%s\n' 'm: invalid load mode' >&2
+    unset _m_load_mode
     return 1 2>/dev/null || exit 1
   ;;
 esac
@@ -94,6 +97,7 @@ esac
 if ! (IFS= read -r _m_line && [ "$_m_line" = '#!/bin/sh' ] && IFS= read -r _m_line && [ "$_m_line" = '#-0dlfg05t09dfgk0-#' ]) < "$m_BOOTSTRAP_BIN"
 then
   printf '%s\n' 'm: unexpected entry point; set m_LOAD_MODE=lib before sourcing' >&2
+  unset _m_load_mode
   return 1 2>/dev/null || exit 1
 fi
 
@@ -103,6 +107,7 @@ fi
 
 if [ "$_m_load_mode" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = "_m_runtime_ready" ] && _m_runtime_ready "$m_BOOTSTRAP_BIN"
 then
+  unset _m_load_mode
   return 0 2>/dev/null || exit 0
 fi
 
@@ -553,19 +558,6 @@ waituser()
 }
 
 #-------------------------------------------------------------------------------
-# ROOT RESOLUTION
-#-------------------------------------------------------------------------------
-
-# readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; exit 1; }
-#
-# m_ROOT=${m_BOOTSTRAP_BIN%/*}
-# [ -n "$m_ROOT" ] || m_ROOT=/
-#
-# (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; exit 1; }
-#
-# export_readonly m_BOOTSTRAP_BIN m_ROOT
-
-#-------------------------------------------------------------------------------
 # SYSTEM VARIABLES
 #-------------------------------------------------------------------------------
 
@@ -578,6 +570,7 @@ export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang" && \
 export_readonly m_LANG_FALLBACK="en_US" && \
 export_readonly m_TEXT_ENCODING="UTF-8" || \
 { printf -- '%s\n' 'export_readonly error' >&2; return 1 2>/dev/null || exit 1; }
+
 
 
 # export_readonly m_BIN_DIR="$m_ROOT/bin"
@@ -609,39 +602,11 @@ export_readonly m_TEXT_ENCODING="UTF-8" || \
 #
 # export -- m_LOG_LEVEL
 
-#-------------------------------------------------------------------------------
-# LOAD CORE LIB
-#-------------------------------------------------------------------------------
 
-# . "$m_LIB_DIR/sys/sh/core.lib.sh"
-#
-# if [ "${m_CONTEXT_ENVELOPE+x}" = x ]
-# then
-#   _context_envelope_validate || fatal execution context-envelope-invalid operation context
-#   m_CONTEXT_ENVELOPE_VALIDATED=1
-#   export m_CONTEXT_ENVELOPE_VALIDATED
-# else
-#   context || fatal execution context-defaults-initialization-failed operation context
-#   m_CONTEXT_ENVELOPE_VALIDATED=1
-#   export m_CONTEXT_ENVELOPE_VALIDATED
-# fi
 
 #-------------------------------------------------------------------------------
 # GLOBAL EXECUTION ENVIRONMENT
 #-------------------------------------------------------------------------------
-
-# if [ -f "$m_STATE_SYS_DIR/sys/environment/cache/env" ]
-# then
-#   . "$m_STATE_SYS_DIR/sys/environment/cache/env" || fatal execution execution-failed operation global-environment
-# fi
-#
-# if [ -f "$m_STATE_SYS_DIR/sys/environment/cache/env-osarch" ]
-# then
-#   . "$m_STATE_SYS_DIR/sys/environment/cache/env-osarch" || fatal execution execution-failed operation global-environment
-# fi
-#
-# PATH=$m_BIN_SYS_OSARCH_DIR:$m_BIN_SYS_DIR:$m_BIN_EXT_OSARCH_DIR:$m_BIN_EXT_DIR${PATH:+:$PATH}
-# export -- PATH
 
 if [ -f "$m_SYS_ENV_FILE" ]
 then
@@ -660,31 +625,16 @@ _m_runtime_ready()
 # EXECUTE
 #-------------------------------------------------------------------------------
 
-# unset m_COMMAND_BIN
-
-# if [ "$#" -eq 0 ]
-# then
-#   shell
-#   exit "$?"
-# fi
-
-# # prevent loop, but not immune to hard links...maybe it's better to remove it!!!
-# if m_COMMAND_RESOLVED="$(command -v -- "$1" 2>/dev/null)" && [ "${m_COMMAND_RESOLVED#*/}" != "$m_COMMAND_RESOLVED" ] && readpathce "m_COMMAND_RESOLVED" "$m_COMMAND_RESOLVED"
-# then
-#   [ "$m_COMMAND_RESOLVED" != "$m_BOOTSTRAP_BIN" ] || fatal filesystem path-invalid command-original "$1" command-resolved "$m_COMMAND_RESOLVED"
-# fi
-# unset m_COMMAND_RESOLVED
-
-# exec "$@"
-
-
-
 case "$_m_load_mode" in
   lib)
+    unset _m_load_mode
+
     return 0 2>/dev/null || exit 0
   ;;
 
   exec)
+    unset _m_load_mode
+
     if [ "$#" -eq 0 ]
     then
       shell
@@ -695,6 +645,8 @@ case "$_m_load_mode" in
   ;;
 
   shell)
+    unset _m_load_mode
+
     case "$m_SHELL_NAME" in
       bash)
         if [ -r "$HOME/.bashrc" ]
