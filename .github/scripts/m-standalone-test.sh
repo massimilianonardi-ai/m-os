@@ -49,6 +49,17 @@ run()
     fail=$((fail + 1))
   fi
 }
+expect_status()
+{
+  local expected=$1 status
+  shift
+  "$@"
+  status=$?
+  [ "$status" -eq "$expected" ] || {
+    printf 'Expected status %s, got %s\n' "$expected" "$status" >&2
+    return 1
+  }
+}
 skip_test()
 {
   printf 'SKIP %s\n' "$1"
@@ -129,7 +140,7 @@ do
   '
   run "T06/T07/T10 $name internal strict library and reload" "$A" "$s" -eu -c '
     [ "$m_TEST_COUNT" -eq 1 ]
-    ! command -v quote >/dev/null 2>&1
+    if command -v quote >/dev/null 2>&1; then exit 1; fi
     m_LOAD_MODE=lib
     . "$m_BOOTSTRAP_BIN"
     command -v quote
@@ -149,21 +160,23 @@ do
     [ "$m_TEST_COUNT" -eq 1 ]
     [ "$m_SYS_ENV_FILE_LOADED" = "$m_SYS_ENV_FILE" ]
   '
-  run "T08 $name accidental external source" "$s" -c '
+  run "T08 $name accidental external source" expect_status 42 "$s" -c '
     set -- /bin/echo "UNEXPECTED EXECUTION"
     . "$M"
     rc=$?
     printf "Caller alive; status=%s\n" "$rc"
-    [ "$rc" -eq 1 ]
+    [ "$rc" -eq 1 ] || exit 1
+    exit 42
   '
-  run "T09 $name accidental internal source" "$M" "$s" -c '
+  run "T09 $name accidental internal source" expect_status 42 "$M" "$s" -c '
     m_LOAD_MODE=lib
     . "$m_BOOTSTRAP_BIN" || exit 1
     set -- /bin/echo "UNEXPECTED EXECUTION"
     . "$m_BOOTSTRAP_BIN"
     rc=$?
     printf "Caller alive; status=%s\n" "$rc"
-    [ "$rc" -eq 1 ]
+    [ "$rc" -eq 1 ] || exit 1
+    exit 42
   '
   run "T19 $name inconsistent root" "$s" -c '
     m_BOOTSTRAP_BIN=$M
@@ -183,6 +196,54 @@ do
       \"\$m_BOOTSTRAP_BIN\" printf \"%s\n\" OK
     "
   '
+  # Verify the default no-argument entrypoint under a real Unix PTY.
+  case "$(uname -s)" in
+    Linux|Darwin)
+      if command -v python3 >/dev/null 2>&1
+      then
+        run "T04 $name default terminal entrypoint" env SHELL="$s" python3 - <<'PY'
+import errno
+import os
+import pty
+import select
+import signal
+import sys
+import time
+
+pid, fd = pty.fork()
+if pid == 0:
+    os.execv(os.environ["A"], [os.environ["A"]])
+
+try:
+    os.write(fd, b'case "$-" in *i*) : ;; *) exit 1 ;; esac; command -v quote >/dev/null && command -v log >/dev/null && [ "${m_LOAD_MODE+x}${_m_load_mode+x}" = "" ] && [ "$m_TEST_COUNT" = 1 ] && exit 42; exit 1\n')
+    deadline = time.monotonic() + 15
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([fd], [], [], max(0, remaining))[0]:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+            sys.exit("PTY bootstrap timed out")
+        try:
+            data = os.read(fd, 4096)
+        except OSError as e:
+            if e.errno != errno.EIO:
+                raise
+            break
+        if not data:
+            break
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+    _, status = os.waitpid(pid, 0)
+    sys.exit(0 if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 42 else 1)
+finally:
+    os.close(fd)
+PY
+      else
+        skip_test "T04 $name Python PTY unavailable"
+      fi
+    ;;
+    *) skip_test "T04 $name Unix PTY unavailable; explicit interactive test above" ;;
+  esac
   # Known open contract: noninteractive launch may not consume the marker.
   run "T20 $name noninteractive launcher marker" env SHELL="$s" "$M" "$s" -c '
     m_LOAD_MODE=lib
