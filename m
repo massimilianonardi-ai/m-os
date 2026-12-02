@@ -51,6 +51,11 @@ export_readonly()
 # LOAD MODE & ROOT RESOLUTION
 #-------------------------------------------------------------------------------
 
+# runtime already loaded check, should be first thing
+# load mode is set guarranteed only for shell, for lib is not guarranteed for exec is never set
+# shell m_BOOTSTRAP_BIN m_ROOT should be not checked, for lib they must
+# execute section should be enclosed into a function that is defined only for exec
+# _m_load_mode can be subsituted by a function definition so to not have to unset??? maybe not
 _m_load_mode=${m_LOAD_MODE-exec}
 unset m_LOAD_MODE
 
@@ -65,13 +70,13 @@ case "$_m_load_mode" in
     fi
 
     # root resolution
-    ( unset -v m_BOOTSTRAP_BIN m_ROOT ) 2>/dev/null || { printf '%s\n' 'm: load mode exec requires writable bootstrap variables' >&2; return 1 2>/dev/null || exit 1; }
-    readpathce m_BOOTSTRAP_BIN "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
+    ( unset -v m_BOOTSTRAP_BIN m_ROOT ) 2>/dev/null || { printf '%s\n' 'm: load mode exec requires writable bootstrap variables' >&2; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
+    readpathce m_BOOTSTRAP_BIN "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
 
     m_ROOT="${m_BOOTSTRAP_BIN%/*}"
     [ -n "$m_ROOT" ] || m_ROOT=/
 
-    (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; return 1 2>/dev/null || exit 1; }
+    (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
   ;;
 
   lib | shell)
@@ -569,7 +574,7 @@ export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib" && \
 export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang" && \
 export_readonly m_LANG_FALLBACK="en_US" && \
 export_readonly m_TEXT_ENCODING="UTF-8" || \
-{ printf -- '%s\n' 'export_readonly error' >&2; return 1 2>/dev/null || exit 1; }
+{ printf -- '%s\n' 'export_readonly error' >&2; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
 
 
 
@@ -610,7 +615,7 @@ export_readonly m_TEXT_ENCODING="UTF-8" || \
 
 if [ -f "$m_SYS_ENV_FILE" ]
 then
-  . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment || :; return 1 2>/dev/null || exit 1; }
+  . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment || :; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
 fi
 
 PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
