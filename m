@@ -64,7 +64,8 @@ case "$m_LOAD_MODE" in
     fi
 
     # root resolution
-    readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
+    [ -n "$m_BOOTSTRAP_BIN" ] || ( unset m_BOOTSTRAP_BIN ) 2>/dev/null || { printf '%s\n' 'm: load mode exec m_BOOTSTRAP_BIN already defined and/or readonly' >&2; return 1 2>/dev/null || exit 1; }
+    readpathce m_BOOTSTRAP_BIN "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
 
     m_ROOT="${m_BOOTSTRAP_BIN%/*}"
     [ -n "$m_ROOT" ] || m_ROOT=/
@@ -140,6 +141,11 @@ valid_integer()
     case "$1" in "" | *[!0123456789]*) return 2;; esac
     shift
   done
+}
+
+is_var_readonly()
+{
+  ( unset "$1" ) 2>/dev/null && return 1 || return 0
 }
 
 valid_shell_identifier()
@@ -570,7 +576,7 @@ export_readonly m_SYS_BIN_DIR="$m_SYS_DIR/bin" && \
 export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib" && \
 export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang" && \
 export_readonly m_LANG_FALLBACK="en_US" && \
-export_readonly m_TEXT_ENCODING="UTF-8" && \
+export_readonly m_TEXT_ENCODING="UTF-8" || \
 { printf -- '%s\n' 'export_readonly error' >&2; return 1 2>/dev/null || exit 1; }
 
 
@@ -639,7 +645,7 @@ export_readonly m_TEXT_ENCODING="UTF-8" && \
 
 if [ -f "$m_SYS_ENV_FILE" ]
 then
-  . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment; return 1 2>/dev/null || exit 1; }
+  . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment || :; return 1 2>/dev/null || exit 1; }
 fi
 
 PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
