@@ -66,18 +66,16 @@ case "$m_LOAD_MODE" in
     # root resolution
     readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
 
-    m_ROOT=${m_BOOTSTRAP_BIN%/*}
+    m_ROOT="${m_BOOTSTRAP_BIN%/*}"
     [ -n "$m_ROOT" ] || m_ROOT=/
 
     (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; return 1 2>/dev/null || exit 1; }
-
-    export_readonly m_BOOTSTRAP_BIN m_ROOT
   ;;
 
   lib | shell)
-    if [ -z "${m_BOOTSTRAP_BIN-}" ] || [ -z "${m_ROOT-}" ]
+    if [ -z "${m_BOOTSTRAP_BIN-}" ] || [ -z "${m_ROOT-}" ] || [ "$m_ROOT" != "${m_BOOTSTRAP_BIN%/*}" ]
     then
-      printf '%s\n' 'm: load mode lib|shell requires m_BOOTSTRAP_BIN m_ROOT to be defined' >&2
+      printf '%s\n' 'm: load mode lib|shell requires m_BOOTSTRAP_BIN to be defined and coherent with m_ROOT' >&2
       return 1 2>/dev/null || exit 1
     fi
   ;;
@@ -99,6 +97,8 @@ then
   unset m_LOAD_MODE _m_path
   return 1 2>/dev/null || exit 1
 fi
+
+export_readonly m_BOOTSTRAP_BIN m_ROOT
 
 #-------------------------------------------------------------------------------
 # RUNTIME ALREADY LOADED
@@ -677,10 +677,14 @@ _m_runtime_ready()
 
 case "$m_LOAD_MODE" in
   lib)
+    unset m_LOAD_MODE
+
     return 0
   ;;
 
   exec)
+    unset m_LOAD_MODE
+
     if [ "$#" -eq 0 ]
     then
       shell
@@ -691,6 +695,8 @@ case "$m_LOAD_MODE" in
   ;;
 
   shell)
+    unset m_LOAD_MODE
+
     case "$m_SHELL_NAME" in
       bash)
         if [ -r "$HOME/.bashrc" ]
