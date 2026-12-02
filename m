@@ -613,10 +613,10 @@ export_readonly m_TEXT_ENCODING="UTF-8" || \
 # GLOBAL EXECUTION ENVIRONMENT
 #-------------------------------------------------------------------------------
 
-if [ -f "$m_SYS_ENV_FILE" ] && [ -z "$m_SYS_ENV_FILE_LOADED" ]
+if [ -f "$m_SYS_ENV_FILE" ] && [ "${m_SYS_ENV_FILE_LOADED-}" != "$m_SYS_ENV_FILE" ]
 then
   . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment || :; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
-  export -- m_SYS_ENV_FILE_LOADED="true"
+  export -- m_SYS_ENV_FILE_LOADED="$m_SYS_ENV_FILE"
 fi
 
 # PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
