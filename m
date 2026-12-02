@@ -1,45 +1,8 @@
 #!/bin/sh
+#-0dlfg05t09dfgk0-#
 
 #-------------------------------------------------------------------------------
-# SHELL EXECUTION CHECK
-#-------------------------------------------------------------------------------
-
-if [ -n "$m_SHELL_NAME" ]
-then
-  case "$m_SHELL_NAME" in
-    bash)
-      if [ -r "$HOME/.bashrc" ]
-      then
-        . "$HOME/.bashrc"
-      fi
-
-      \builtin shopt -u expand_aliases
-
-      PS1="\[$(tput setaf 7)$(tput bold)\]${m_SHELL_NAME}\[$(tput sgr0)$(tput setaf 2)\] \u\[$(tput setaf 7)\]@\[$(tput setaf 2)\]\h\[$(tput setaf 7)\]:\[$(tput setaf 2)\]\w\[$(tput setaf 4)\] \\\$\[$(tput sgr0)\] "
-    ;;
-
-    sh | dash | ash)
-      if [ -n "${m_SHELL_ENV-}" ] && [ -r "$m_SHELL_ENV" ]
-      then
-        . "$m_SHELL_ENV"
-      fi
-
-      unset m_SHELL_ENV
-
-      \unalias -a
-
-      PS1="${m_SHELL_NAME} $(uname -n):\${PWD}\$ "
-    ;;
-  esac
-
-  if [ -n "$m_SHELL_EXT" ] && [ -f "$m_SHELL_EXT" ] && [ -r "$m_SHELL_EXT" ]
-  then
-    . "$m_SHELL_EXT"
-  fi
-fi
-
-#-------------------------------------------------------------------------------
-# FUNCTIONS
+# FUNDAMENTAL FUNCTIONS
 #-------------------------------------------------------------------------------
 
 readpathce()
@@ -84,6 +47,109 @@ export_readonly()
   done
 }
 
+#-------------------------------------------------------------------------------
+# LOAD MODE & ROOT RESOLUTION
+#-------------------------------------------------------------------------------
+
+: ${m_LOAD_MODE-exec}
+
+case "$m_LOAD_MODE" in
+  exec)
+    # Detect implicit sourcing in Bash.
+    if [ -n "${BASH_VERSION-}" ] && { { [ -n "${BASH_SOURCE-}" ] && [ "$BASH_SOURCE" != "$0" ] } || (return 0 2>/dev/null) }
+    then
+      printf '%s\n' 'm: implicit sourcing; set m_LOAD_MODE=lib' >&2
+      unset m_LOAD_MODE
+      return 2 2>/dev/null || exit 2
+    fi
+
+    # root resolution
+    readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; exit 1; }
+
+    m_ROOT=${m_BOOTSTRAP_BIN%/*}
+    [ -n "$m_ROOT" ] || m_ROOT=/
+
+    (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; exit 1; }
+
+    export_readonly m_BOOTSTRAP_BIN m_ROOT
+  ;;
+
+  lib | shell)
+    if [ -z "${m_BOOTSTRAP_BIN-}" ] || [ -z "${m_ROOT-}" ]
+    then
+      printf '%s\n' 'm: load mode lib|shell requires m_BOOTSTRAP_BIN m_ROOT to be defined' >&2
+      return 2 2>/dev/null || exit 2
+    fi
+  ;;
+
+  *)
+    printf '%s\n' 'm: invalid load mode' >&2
+    unset m_LOAD_MODE
+    return 2 2>/dev/null || exit 2
+  ;;
+esac
+
+#-------------------------------------------------------------------------------
+# BOOTSTRAP IDENTITY CHECK
+#-------------------------------------------------------------------------------
+
+if ! (IFS= read -r _m_line && [ "$_m_line" = '#!/bin/sh' ] && IFS= read -r _m_line && [ "$_m_line" = '#-0dlfg05t09dfgk0-#' ]) < "$m_BOOTSTRAP_BIN"
+then
+  printf '%s\n' 'm: unexpected entry point; set m_LOAD_MODE=lib before sourcing' >&2
+  unset m_LOAD_MODE _m_path
+  return 2 2>/dev/null || exit 2
+fi
+
+#-------------------------------------------------------------------------------
+# RUNTIME ALREADY LOADED
+#-------------------------------------------------------------------------------
+
+if [ "$m_LOAD_MODE" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = "_m_runtime_ready" ] && _m_runtime_ready "$m_BOOTSTRAP_BIN"
+then
+  unset m_LOAD_MODE _m_path
+  return 0
+fi
+
+#-------------------------------------------------------------------------------
+# SHELL EXECUTION CHECK
+#-------------------------------------------------------------------------------
+
+if [ -n "${m_SHELL_NAME-}" ]
+then
+  case "$m_SHELL_NAME" in
+    bash)
+      if [ -r "$HOME/.bashrc" ]
+      then
+        . "$HOME/.bashrc"
+      fi
+
+      \builtin shopt -u expand_aliases
+
+      PS1="\[$(tput setaf 7)$(tput bold)\]${m_SHELL_NAME}\[$(tput sgr0)$(tput setaf 2)\] \u\[$(tput setaf 7)\]@\[$(tput setaf 2)\]\h\[$(tput setaf 7)\]:\[$(tput setaf 2)\]\w\[$(tput setaf 4)\] \\\$\[$(tput sgr0)\] "
+    ;;
+
+    sh | dash | ash)
+      if [ -n "${m_SHELL_ENV-}" ] && [ -r "$m_SHELL_ENV" ]
+      then
+        . "$m_SHELL_ENV"
+      fi
+
+      unset m_SHELL_ENV
+
+      \unalias -a
+
+      PS1="${m_SHELL_NAME} $(uname -n):\${PWD}\$ "
+    ;;
+  esac
+
+  if [ -n "$m_SHELL_EXT" ] && [ -f "$m_SHELL_EXT" ] && [ -r "$m_SHELL_EXT" ]
+  then
+    . "$m_SHELL_EXT"
+  fi
+fi
+
+#-------------------------------------------------------------------------------
+# FUNCTIONS
 #-------------------------------------------------------------------------------
 
 loadlib()
@@ -520,14 +586,14 @@ waituser()
 # ROOT RESOLUTION
 #-------------------------------------------------------------------------------
 
-readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; exit 1; }
-
-m_ROOT=${m_BOOTSTRAP_BIN%/*}
-[ -n "$m_ROOT" ] || m_ROOT=/
-
-(cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; exit 1; }
-
-export_readonly m_BOOTSTRAP_BIN m_ROOT
+# readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; exit 1; }
+#
+# m_ROOT=${m_BOOTSTRAP_BIN%/*}
+# [ -n "$m_ROOT" ] || m_ROOT=/
+#
+# (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; exit 1; }
+#
+# export_readonly m_BOOTSTRAP_BIN m_ROOT
 
 #-------------------------------------------------------------------------------
 # SYSTEM VARIABLES
@@ -627,11 +693,23 @@ then
   exit "$?"
 fi
 
-# prevent loop, but not immune to hard links...maybe it's better to remove it!!!
-if m_COMMAND_RESOLVED="$(command -v -- "$1" 2>/dev/null)" && [ "${m_COMMAND_RESOLVED#*/}" != "$m_COMMAND_RESOLVED" ] && readpathce "m_COMMAND_RESOLVED" "$m_COMMAND_RESOLVED"
-then
-  [ "$m_COMMAND_RESOLVED" != "$m_BOOTSTRAP_BIN" ] || fatal filesystem path-invalid command-original "$1" command-resolved "$m_COMMAND_RESOLVED"
-fi
-unset m_COMMAND_RESOLVED
+# # prevent loop, but not immune to hard links...maybe it's better to remove it!!!
+# if m_COMMAND_RESOLVED="$(command -v -- "$1" 2>/dev/null)" && [ "${m_COMMAND_RESOLVED#*/}" != "$m_COMMAND_RESOLVED" ] && readpathce "m_COMMAND_RESOLVED" "$m_COMMAND_RESOLVED"
+# then
+#   [ "$m_COMMAND_RESOLVED" != "$m_BOOTSTRAP_BIN" ] || fatal filesystem path-invalid command-original "$1" command-resolved "$m_COMMAND_RESOLVED"
+# fi
+# unset m_COMMAND_RESOLVED
 
-exec "$@"
+# exec "$@"
+
+
+
+case "$m_LOAD_MODE" in
+  lib | shell)
+    return 0
+    ;;
+
+  exec)
+    exec "$@"
+    ;;
+esac
