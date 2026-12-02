@@ -1,0 +1,40 @@
+name: m standalone bootstrap
+
+on:
+  push:
+    branches: [test/m-standalone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux interpreters
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dash busybox
+      - name: Install optional macOS interpreters
+        if: runner.os == 'macOS'
+        run: |
+          brew install dash || echo "dash installation failed; reported as SKIP"
+          brew install busybox || echo "busybox installation failed; reported as SKIP"
+      - name: Run standalone bootstrap suite
+        run: |
+          git log -1 --oneline
+          uname -a
+          bash .github/scripts/m-standalone-test.sh ./m
