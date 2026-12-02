@@ -98,8 +98,6 @@ then
   return 1 2>/dev/null || exit 1
 fi
 
-export_readonly m_BOOTSTRAP_BIN m_ROOT
-
 #-------------------------------------------------------------------------------
 # RUNTIME ALREADY LOADED
 #-------------------------------------------------------------------------------
@@ -565,15 +563,15 @@ waituser()
 # SYSTEM VARIABLES
 #-------------------------------------------------------------------------------
 
-export_readonly m_SYS_DIR="$m_ROOT/sys"
-
-export_readonly m_SYS_ENV_FILE="$m_SYS_DIR/env"
-export_readonly m_SYS_BIN_DIR="$m_SYS_DIR/bin"
-export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib"
-export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang"
-export_readonly m_LANG_FALLBACK="en_US"
-export_readonly m_TEXT_ENCODING="UTF-8"
-
+export_readonly m_BOOTSTRAP_BIN m_ROOT && \
+export_readonly m_SYS_DIR="$m_ROOT/sys" && \
+export_readonly m_SYS_ENV_FILE="$m_SYS_DIR/env" && \
+export_readonly m_SYS_BIN_DIR="$m_SYS_DIR/bin" && \
+export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib" && \
+export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang" && \
+export_readonly m_LANG_FALLBACK="en_US" && \
+export_readonly m_TEXT_ENCODING="UTF-8" && \
+{ printf -- '%s\n' 'export_readonly error' >&2; return 1 2>/dev/null || exit 1; }
 
 
 # export_readonly m_BIN_DIR="$m_ROOT/bin"
@@ -641,7 +639,7 @@ export_readonly m_TEXT_ENCODING="UTF-8"
 
 if [ -f "$m_SYS_ENV_FILE" ]
 then
-  . "$m_SYS_ENV_FILE" || fatal execution execution-failed operation global-environment
+  . "$m_SYS_ENV_FILE" || { log fatal execution execution-failed operation global-environment; return 1 2>/dev/null || exit 1; }
 fi
 
 PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
