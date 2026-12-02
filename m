@@ -51,25 +51,25 @@ export_readonly()
 # LOAD MODE & ROOT RESOLUTION
 #-------------------------------------------------------------------------------
 
-: ${m_LOAD_MODE-exec}
+: "${m_LOAD_MODE:=exec}"
 
 case "$m_LOAD_MODE" in
   exec)
     # Detect implicit sourcing in Bash.
-    if [ -n "${BASH_VERSION-}" ] && { { [ -n "${BASH_SOURCE-}" ] && [ "$BASH_SOURCE" != "$0" ] } || (return 0 2>/dev/null) }
+    if [ -n "${BASH_VERSION-}" ] && { { [ -n "${BASH_SOURCE-}" ] && [ "$BASH_SOURCE" != "$0" ]; } || (return 0 2>/dev/null); }
     then
       printf '%s\n' 'm: implicit sourcing; set m_LOAD_MODE=lib' >&2
       unset m_LOAD_MODE
-      return 2 2>/dev/null || exit 2
+      return 1 2>/dev/null || exit 1
     fi
 
     # root resolution
-    readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; exit 1; }
+    readpathce "m_BOOTSTRAP_BIN" "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
 
     m_ROOT=${m_BOOTSTRAP_BIN%/*}
     [ -n "$m_ROOT" ] || m_ROOT=/
 
-    (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; exit 1; }
+    (cd -- "$m_ROOT" 2>/dev/null) || { printf -- '%s\n' 'bootstrap dir error' >&2; return 1 2>/dev/null || exit 1; }
 
     export_readonly m_BOOTSTRAP_BIN m_ROOT
   ;;
@@ -78,14 +78,14 @@ case "$m_LOAD_MODE" in
     if [ -z "${m_BOOTSTRAP_BIN-}" ] || [ -z "${m_ROOT-}" ]
     then
       printf '%s\n' 'm: load mode lib|shell requires m_BOOTSTRAP_BIN m_ROOT to be defined' >&2
-      return 2 2>/dev/null || exit 2
+      return 1 2>/dev/null || exit 1
     fi
   ;;
 
   *)
     printf '%s\n' 'm: invalid load mode' >&2
     unset m_LOAD_MODE
-    return 2 2>/dev/null || exit 2
+    return 1 2>/dev/null || exit 1
   ;;
 esac
 
@@ -97,7 +97,7 @@ if ! (IFS= read -r _m_line && [ "$_m_line" = '#!/bin/sh' ] && IFS= read -r _m_li
 then
   printf '%s\n' 'm: unexpected entry point; set m_LOAD_MODE=lib before sourcing' >&2
   unset m_LOAD_MODE _m_path
-  return 2 2>/dev/null || exit 2
+  return 1 2>/dev/null || exit 1
 fi
 
 #-------------------------------------------------------------------------------
@@ -108,44 +108,6 @@ if [ "$m_LOAD_MODE" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = 
 then
   unset m_LOAD_MODE _m_path
   return 0
-fi
-
-#-------------------------------------------------------------------------------
-# SHELL EXECUTION CHECK
-#-------------------------------------------------------------------------------
-
-if [ -n "${m_SHELL_NAME-}" ]
-then
-  case "$m_SHELL_NAME" in
-    bash)
-      if [ -r "$HOME/.bashrc" ]
-      then
-        . "$HOME/.bashrc"
-      fi
-
-      \builtin shopt -u expand_aliases
-
-      PS1="\[$(tput setaf 7)$(tput bold)\]${m_SHELL_NAME}\[$(tput sgr0)$(tput setaf 2)\] \u\[$(tput setaf 7)\]@\[$(tput setaf 2)\]\h\[$(tput setaf 7)\]:\[$(tput setaf 2)\]\w\[$(tput setaf 4)\] \\\$\[$(tput sgr0)\] "
-    ;;
-
-    sh | dash | ash)
-      if [ -n "${m_SHELL_ENV-}" ] && [ -r "$m_SHELL_ENV" ]
-      then
-        . "$m_SHELL_ENV"
-      fi
-
-      unset m_SHELL_ENV
-
-      \unalias -a
-
-      PS1="${m_SHELL_NAME} $(uname -n):\${PWD}\$ "
-    ;;
-  esac
-
-  if [ -n "$m_SHELL_EXT" ] && [ -f "$m_SHELL_EXT" ] && [ -r "$m_SHELL_EXT" ]
-  then
-    . "$m_SHELL_EXT"
-  fi
 fi
 
 #-------------------------------------------------------------------------------
@@ -435,10 +397,14 @@ shell()
 
   case "$m_SHELL_NAME" in
     bash)
+      export m_LOAD_MODE="shell"
+
       exec "$SHELL" --rcfile "$m_BOOTSTRAP_BIN" "$@"
     ;;
 
     sh | dash | ash)
+      export m_LOAD_MODE="shell"
+
       m_SHELL_ENV="${ENV-}"
       export -- m_SHELL_ENV
 
@@ -681,17 +647,22 @@ fi
 PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
 export -- PATH
 
+_m_runtime_ready()
+{
+  [ "$1" = "$m_BOOTSTRAP_BIN" ]
+}
+
 #-------------------------------------------------------------------------------
 # EXECUTE
 #-------------------------------------------------------------------------------
 
 # unset m_COMMAND_BIN
 
-if [ "$#" -eq 0 ]
-then
-  shell
-  exit "$?"
-fi
+# if [ "$#" -eq 0 ]
+# then
+#   shell
+#   exit "$?"
+# fi
 
 # # prevent loop, but not immune to hard links...maybe it's better to remove it!!!
 # if m_COMMAND_RESOLVED="$(command -v -- "$1" 2>/dev/null)" && [ "${m_COMMAND_RESOLVED#*/}" != "$m_COMMAND_RESOLVED" ] && readpathce "m_COMMAND_RESOLVED" "$m_COMMAND_RESOLVED"
@@ -705,11 +676,51 @@ fi
 
 
 case "$m_LOAD_MODE" in
-  lib | shell)
+  lib)
     return 0
-    ;;
+  ;;
 
   exec)
+    if [ "$#" -eq 0 ]
+    then
+      shell
+      exit "$?"
+    fi
+
     exec "$@"
-    ;;
+  ;;
+
+  shell)
+    case "$m_SHELL_NAME" in
+      bash)
+        if [ -r "$HOME/.bashrc" ]
+        then
+          . "$HOME/.bashrc"
+        fi
+
+        \builtin shopt -u expand_aliases
+
+        PS1="\[$(tput setaf 7)$(tput bold)\]${m_SHELL_NAME}\[$(tput sgr0)$(tput setaf 2)\] \u\[$(tput setaf 7)\]@\[$(tput setaf 2)\]\h\[$(tput setaf 7)\]:\[$(tput setaf 2)\]\w\[$(tput setaf 4)\] \\\$\[$(tput sgr0)\] "
+      ;;
+
+      sh | dash | ash)
+        ENV=${m_SHELL_ENV-}
+        unset m_SHELL_ENV
+
+        if [ -n "$ENV" ] && [ -r "$ENV" ]
+        then
+          . "$ENV"
+        fi
+
+        \unalias -a
+
+        PS1="${m_SHELL_NAME} $(uname -n):\${PWD}\$ "
+      ;;
+    esac
+
+    if [ -n "$m_SHELL_EXT" ] && [ -f "$m_SHELL_EXT" ] && [ -r "$m_SHELL_EXT" ]
+    then
+      . "$m_SHELL_EXT"
+    fi
+  ;;
 esac
