@@ -51,20 +51,20 @@ export_readonly()
 # LOAD MODE & ROOT RESOLUTION
 #-------------------------------------------------------------------------------
 
-: "${m_LOAD_MODE:=exec}"
+_m_load_mode=${m_LOAD_MODE-exec}
+unset m_LOAD_MODE
 
-case "$m_LOAD_MODE" in
+case "$_m_load_mode" in
   exec)
     # Detect implicit sourcing in Bash.
     if [ -n "${BASH_VERSION-}" ] && { { [ -n "${BASH_SOURCE-}" ] && [ "$BASH_SOURCE" != "$0" ]; } || (return 0 2>/dev/null); }
     then
       printf '%s\n' 'm: implicit sourcing; set m_LOAD_MODE=lib' >&2
-      unset m_LOAD_MODE
       return 1 2>/dev/null || exit 1
     fi
 
     # root resolution
-    [ -n "$m_BOOTSTRAP_BIN" ] || ( unset m_BOOTSTRAP_BIN ) 2>/dev/null || { printf '%s\n' 'm: load mode exec m_BOOTSTRAP_BIN already defined and/or readonly' >&2; return 1 2>/dev/null || exit 1; }
+    ( unset -v m_BOOTSTRAP_BIN m_ROOT ) 2>/dev/null || { printf '%s\n' 'm: load mode exec requires writable bootstrap variables' >&2; return 1 2>/dev/null || exit 1; }
     readpathce m_BOOTSTRAP_BIN "$0" && [ -f "$m_BOOTSTRAP_BIN" ] || { printf -- '%s\n' 'bootstrap bin resolution error' >&2; return 1 2>/dev/null || exit 1; }
 
     m_ROOT="${m_BOOTSTRAP_BIN%/*}"
@@ -83,7 +83,6 @@ case "$m_LOAD_MODE" in
 
   *)
     printf '%s\n' 'm: invalid load mode' >&2
-    unset m_LOAD_MODE
     return 1 2>/dev/null || exit 1
   ;;
 esac
@@ -95,7 +94,6 @@ esac
 if ! (IFS= read -r _m_line && [ "$_m_line" = '#!/bin/sh' ] && IFS= read -r _m_line && [ "$_m_line" = '#-0dlfg05t09dfgk0-#' ]) < "$m_BOOTSTRAP_BIN"
 then
   printf '%s\n' 'm: unexpected entry point; set m_LOAD_MODE=lib before sourcing' >&2
-  unset m_LOAD_MODE _m_path
   return 1 2>/dev/null || exit 1
 fi
 
@@ -103,10 +101,9 @@ fi
 # RUNTIME ALREADY LOADED
 #-------------------------------------------------------------------------------
 
-if [ "$m_LOAD_MODE" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = "_m_runtime_ready" ] && _m_runtime_ready "$m_BOOTSTRAP_BIN"
+if [ "$_m_load_mode" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = "_m_runtime_ready" ] && _m_runtime_ready "$m_BOOTSTRAP_BIN"
 then
-  unset m_LOAD_MODE _m_path
-  return 0
+  return 0 2>/dev/null || exit 0
 fi
 
 #-------------------------------------------------------------------------------
@@ -141,11 +138,6 @@ valid_integer()
     case "$1" in "" | *[!0123456789]*) return 2;; esac
     shift
   done
-}
-
-is_var_readonly()
-{
-  ( unset "$1" ) 2>/dev/null && return 1 || return 0
 }
 
 valid_shell_identifier()
@@ -186,6 +178,14 @@ valid_dir()
   [ "$#" -eq 1 ] || return 1
 
   [ -d "$1" ] && [ ! -L "$1" ] || return 2
+}
+
+is_var_readonly()
+{
+  [ "$#" -eq 1 ] || return 2
+  valid_shell_identifier "$1" || return 3
+
+  ! ( unset -v "$1" ) 2>/dev/null
 }
 
 #-------------------------------------------------------------------------------
@@ -526,7 +526,7 @@ exist_function()
   _exist_function_reserved_word="$(command -v "$1" 2>/dev/null)" && return 9
   [ "$_exist_function_command" = "$_exist_function_reserved_word" ] && return 10
 
-  return 0
+  exit 0
 )
 
 #-------------------------------------------------------------------------------
@@ -679,16 +679,12 @@ _m_runtime_ready()
 
 
 
-case "$m_LOAD_MODE" in
+case "$_m_load_mode" in
   lib)
-    unset m_LOAD_MODE
-
-    return 0
+    return 0 2>/dev/null || exit 0
   ;;
 
   exec)
-    unset m_LOAD_MODE
-
     if [ "$#" -eq 0 ]
     then
       shell
@@ -699,8 +695,6 @@ case "$m_LOAD_MODE" in
   ;;
 
   shell)
-    unset m_LOAD_MODE
-
     case "$m_SHELL_NAME" in
       bash)
         if [ -r "$HOME/.bashrc" ]
