@@ -1,6 +1,6 @@
 #!/bin/sh
 
-m_LOAD_MODE=lib; . "${m_BOOTSTRAP_BIN:?m: environment not initialized}" || exit 2
+. "${m_RUNTIME_LIB:?m: environment not initialized}" || exit 1
 
 # Linux NSS projection of the additional public CAs authorized in m system conf.
 # This command does not change browser profiles, client keys or the host store.
