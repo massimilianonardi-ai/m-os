@@ -581,6 +581,7 @@ export_readonly m_SYS_DIR="$m_ROOT/sys" && \
 export_readonly m_SYS_BIN_DIR="$m_SYS_DIR/bin" && \
 export_readonly m_SYS_LIB_DIR="$m_SYS_DIR/lib" && \
 export_readonly m_SYS_CORE_LIB="$m_SYS_LIB_DIR/core.lib.sh" && \
+export_readonly m_RUNTIME_LIB="$m_SYS_LIB_DIR/runtime-loader.lib.sh" && \
 export_readonly m_SYS_LANG_DIR="$m_SYS_DIR/lang" && \
 export_readonly m_LANG_FALLBACK="en_US" && \
 export_readonly m_TEXT_ENCODING="UTF-8" || \
