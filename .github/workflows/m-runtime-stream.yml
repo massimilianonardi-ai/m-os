@@ -1,0 +1,33 @@
+name: m runtime stream and physical bootstrap
+on:
+  push:
+    branches: [main]
+    paths:
+      - m
+      - 'sys/lib/m.*.lib.sh'
+      - sys/lib/runtime-loader.lib.sh
+      - sys/lib/loadlib-inject-stream.lib.sh
+      - sys/bin/shell
+      - 'sys/shell/**'
+      - '.github/scripts/runtime-*-test.sh'
+      - .github/workflows/m-runtime-stream.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test autonomous stream and minimal physical bootstrap
+        shell: sh
+        run: |
+          sh .github/scripts/runtime-stream-test.sh
+          sh .github/scripts/runtime-physical-test.sh
