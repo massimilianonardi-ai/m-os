@@ -59,8 +59,8 @@ export_readonly m_SRC_DIR="$m_ROOT/src"
 
 export_readonly PAGER="pager"
 
-export_readonly m_LANGUAGE_FALLBACK="en_US"
-export_readonly m_TEXT_ENCODING="UTF-8"
+# export_readonly m_LANGUAGE_FALLBACK="en_US"
+# export_readonly m_TEXT_ENCODING="UTF-8"
 export_readonly m_LANG_CURRENT_DIR="$m_LANG_DIR/current"
 export_readonly m_LANG_FALLBACK_DIR="$m_LANG_DIR/$m_LANGUAGE_FALLBACK"
 
