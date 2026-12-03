@@ -1,6 +1,6 @@
 #!/bin/sh
 
-[ -n "${m_ROOT:-}" ] || { printf '%s\n' 'tls-nss-sync: m environment not initialized' >&2; exit 1; }
+m_LOAD_MODE=lib; . "${m_BOOTSTRAP_BIN:?m: environment not initialized}" || exit 2
 
 # Linux NSS projection of the additional public CAs authorized in m system conf.
 # This command does not change browser profiles, client keys or the host store.
@@ -10,8 +10,6 @@ tls_nss_fail()
   exit "$3"
 }
 
-. "$m_LIB_DIR/sys/sh/core.lib.sh" ||
-  tls_nss_fail runtime-unavailable 'cannot load the m shell runtime' 29
 loadsyslib "osarch" ||
   tls_nss_fail osarch-unavailable 'cannot load the host-platform library' 30
 

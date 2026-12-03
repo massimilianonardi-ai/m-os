@@ -1,8 +1,6 @@
 #!/bin/sh
 
-[ -n "${m_ROOT:-}" ] || { printf '%s\n' 'srv: m environment not initialized' >&2; exit 1; }
-
-. "$m_LIB_DIR/sys/sh/core.lib.sh" || { printf '%s\n' 'srv: m shell runtime unavailable' >&2; exit 2; }
+m_LOAD_MODE=lib; . "${m_BOOTSTRAP_BIN:?m: environment not initialized}" || exit 2
 
 loadsyslib "pkg/pkg-provider"
 loadsyslib "pkg/facility/pkg-facility"

@@ -1,10 +1,8 @@
 #!/bin/sh
+
+m_LOAD_MODE=lib; . "${m_BOOTSTRAP_BIN:?m: environment not initialized}" || exit 2
+
 # Execute in one isolated m context, or resolve a contextual facility requirement.
-[ -n "${m_ROOT:-}" ] && [ -n "${m_LIB_DIR:-}" ] || {
-  printf '%s\n' 'context-run: m environment not initialized' >&2
-  exit 1
-}
-. "$m_LIB_DIR/sys/sh/core.lib.sh" || exit 1
 
 _context_run_requirement()
 (
