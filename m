@@ -110,7 +110,7 @@ fi
 # RUNTIME ALREADY LOADED
 #-------------------------------------------------------------------------------
 
-if [ "$_m_load_mode" = lib ] && [ "$(command -v _m_runtime_ready 2>/dev/null)" = "_m_runtime_ready" ] && _m_runtime_ready "$m_BOOTSTRAP_BIN"
+if [ "$_m_load_mode" = lib ] && [ "$(command -v m_runtime_ready 2>/dev/null)" = "m_runtime_ready" ] && m_runtime_ready "$m_BOOTSTRAP_BIN"
 then
   unset _m_load_mode
   return 0 2>/dev/null || exit 0
@@ -130,11 +130,21 @@ loadlib()
   . "$1"
 }
 
+# loadsyslib()
+# {
+#   [ "$#" -eq 1 ] || return 1
+#
+#   loadlib "sys/sh/$1"
+# }
+
 loadsyslib()
 {
   [ "$#" -eq 1 ] || return 1
 
-  loadlib "sys/sh/$1"
+  set -- "$m_SYS_LIB_DIR/${1}.lib.sh"
+  [ -f "$1" ] && [ -r "$1" ] || return 2
+
+  . "$1"
 }
 
 #-------------------------------------------------------------------------------
@@ -595,9 +605,13 @@ case "${PATH-}" in
 esac
 export -- PATH
 
-_m_runtime_ready()
+m_runtime_ready()
 {
-  [ "$1" = "$m_BOOTSTRAP_BIN" ]
+  case "$#" in
+    0) return 0;;
+    1) [ "$1" = "$m_BOOTSTRAP_BIN" ];;
+    *) return 2;;
+  esac
 }
 
 #-------------------------------------------------------------------------------
