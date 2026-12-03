@@ -132,10 +132,15 @@ export_readonly m_TEXT_ENCODING="UTF-8" || \
 # GLOBAL EXECUTION ENVIRONMENT
 #-------------------------------------------------------------------------------
 
-if [ -f "$m_SYS_CORE_LIB" ] && [ "${m_SYS_CORE_LIB_LOADED-}" != "$m_SYS_CORE_LIB" ]
+# if [ -f "$m_SYS_CORE_LIB" ] && [ "${m_SYS_CORE_LIB_LOADED-}" != "$m_SYS_CORE_LIB" ]
+# then
+#   . "$m_SYS_CORE_LIB" || { log fatal execution execution-failed operation global-environment || :; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
+#   export -- m_SYS_CORE_LIB_LOADED="$m_SYS_CORE_LIB"
+# fi
+
+if [ -f "$m_SYS_CORE_LIB" ]
 then
-  . "$m_SYS_CORE_LIB" || { log fatal execution execution-failed operation global-environment || :; unset _m_load_mode; return 1 2>/dev/null || exit 1; }
-  export -- m_SYS_CORE_LIB_LOADED="$m_SYS_CORE_LIB"
+  . "$m_SYS_CORE_LIB" || return 1
 fi
 
 # PATH="${m_SYS_BIN_DIR}:${m_SYS_LIB_DIR}${PATH:+:$PATH}"
