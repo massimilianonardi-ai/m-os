@@ -1,6 +1,6 @@
 #!/bin/sh
 
-. "${m_RUNTIME_LIB:?m: environment not initialized}" || exit 1
+. "${m_RUNTIME_LIB:?m: environment not initialized}" || exit 2
 
 # System-scoped public CA authority. The OS filesystem owner of the selected
 # system conf grants administrative write access; consumers are read-only.

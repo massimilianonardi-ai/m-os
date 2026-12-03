@@ -1,6 +1,6 @@
 #!/bin/sh
 
-. "${m_RUNTIME_LIB:?m: environment not initialized}" || exit 1
+. "${m_RUNTIME_LIB:?m: environment not initialized}" || exit 2
 
 # Linux NSS projection of the additional public CAs authorized in m system conf.
 # This command does not change browser profiles, client keys or the host store.
