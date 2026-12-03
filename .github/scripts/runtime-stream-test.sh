@@ -55,7 +55,8 @@ expect_failure 1 --command quote "$work/empty"
 expect_failure 1 --command run_demo "$work/demo" --command run_demo "$work/demo"
 expect_failure 2 missing
 expect_failure 2 --library missing "$work/absent"
-expect_failure 3 -- "$work/broken"
+# Syntax errors are detected by the receiving shell, not by staging the stream.
+loadlib_inject_stream -- "$work/broken" < /dev/null > "$work/broken.sh"
 loadlib_inject_stream --library bad "$work/fail-lib" < /dev/null > "$work/fail.sh"
 loadlib_inject_stream --library empty "$work/empty" first --library second "$work/second 'lib.sh" --command run_demo "$work/demo" -- "$work/demo" 'hello world' '' "a'b" '$(not executed)' < /dev/null > "$work/one.sh"
 loadlib_inject_stream first --library second "$work/second 'lib.sh" --command run_demo "$work/demo" -- "$work/demo" 'hello world' '' "a'b" '$(not executed)' > "$work/multi.sh" <<'CONT'
@@ -77,6 +78,31 @@ log info stream verified || exit 17
 printf '%s\n' PASS
 CONT
 loadlib_inject_stream < /dev/null > "$work/empty.sh"
+# Do not release continuation input until the receiver has executed the command.
+# The bounded wait makes a buffered/staged generator fail instead of deadlocking.
+# Only the test fixture uses files for synchronization; the generator does not.
+printf '%s\n' 'printf "%s\n" STARTED' > "$work/live"
+for shell in sh dash bash ash; do
+  shell_path=$(command -v "$shell") || continue
+  : > "$work/live-out"
+  (
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+      if grep -qx STARTED "$work/live-out"; then
+        printf '%s\n' 'printf "%s\n" CONTINUED'
+        exit 0
+      fi
+      sleep 1
+    done
+    printf '%s\n' 'exit 97'
+  ) | loadlib_inject_stream -- "$work/live" | env -i PATH=/usr/bin:/bin "$shell_path" > "$work/live-out"
+  [ "$(cat "$work/live-out")" = 'STARTED
+CONTINUED' ]
+  printf 'PASS live stream before EOF: %s\n' "$shell"
+done
+# A late syntax error does not roll back an already executed command.
+loadlib_inject_stream -- "$work/live" > "$work/late-broken.sh" <<'CONT'
+if
+CONT
 # Prove runtime and explicit source files are not accessible to the receiver.
 rm -rf "$work/sender" "$work/demo" "$work/second 'lib.sh" "$work/empty" "$work/fail-lib" "$work/broken"
 cd "$work/receiver"
@@ -95,6 +121,15 @@ PASS' ]
   status=0
   env -i PATH=/usr/bin:/bin "$shell_path" < "$work/fail.sh" || status=$?
   [ "$status" -eq 19 ]
+  if env -i PATH=/usr/bin:/bin "$shell_path" < "$work/broken.sh" 2> "$work/errors"; then
+    printf '%s\n' 'Invalid source unexpectedly accepted' >&2
+    exit 1
+  fi
+  if env -i PATH=/usr/bin:/bin "$shell_path" < "$work/late-broken.sh" > "$work/out" 2> "$work/errors"; then
+    printf '%s\n' 'Invalid continuation unexpectedly accepted' >&2
+    exit 1
+  fi
+  [ "$(cat "$work/out")" = STARTED ]
   env -i PATH=/usr/bin:/bin "$shell_path" < "$work/empty.sh"
   printf 'PASS stream: %s\n' "$shell"
 done

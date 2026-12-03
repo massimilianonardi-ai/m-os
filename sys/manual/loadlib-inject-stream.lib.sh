@@ -50,25 +50,28 @@ DESCRIPTION
     Independent external child shells do not inherit runtime functions.
     The runtime's lang fallback is domain.message when resources are absent.
 
-    The sender stages the stream in a private temporary directory using
-    mktemp, checks its syntax with sh -n, and only then emits it. Cleanup
-    occurs on exit. Output may still be incomplete on a transport/write
-    failure: check the generator status before executing a saved stream.
-    This is trusted shell code, not a sandbox or validation of its behavior.
+    The sender preflights references, command names and source readability,
+    then emits directly to stdout as each source is read. No temporary file
+    or complete-stream buffer is used. A receiving shell can execute
+    complete statements while continuation input is still open. Shell syntax
+    errors are detected by the receiver; later syntax, read, write or
+    transport failures may occur after earlier statements have executed.
+    No transactional rollback is provided. Check producer and receiver
+    statuses separately when required; POSIX pipeline status is normally
+    the last command's status. Sources are trusted, not sandboxed.
 
 RETURN STATUS
     0  Generated successfully.
     1  Invalid arguments, references, reserved or duplicate names.
     2  Unreadable or missing source.
-    3  Quoting, staging, syntax check, input or output failure.
+    3  Quoting, source read, input or output failure.
 
 EXAMPLE
     loadsyslib loadlib-inject-stream
-    loadlib_inject_stream > stream.sh <<'EOF'
+    loadlib_inject_stream <<'EOF' | env -i PATH=/usr/bin:/bin sh
     quote "hello world" ""
     printf '\n'
     EOF
-    env -i PATH=/usr/bin:/bin sh < stream.sh
 
 TESTS
     sh .github/scripts/runtime-stream-test.sh
