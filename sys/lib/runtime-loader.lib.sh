@@ -1,2 +1,2 @@
 
-m_LOAD_MODE=lib; . "${m_BOOTSTRAP_BIN:?m: environment not initialized}" || exit 2
+. "${m_RUNTIME_LIB:?m: environment not initialized}" || return 2
