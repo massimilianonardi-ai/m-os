@@ -1,2 +1,3 @@
 
-. "${m_RUNTIME_LIB:?m: environment not initialized}" || return 2
+. "$m_ROOT/sys/lib/m.runtime.lib.sh"
+. "$m_ROOT/sys/lib/m.environment.lib.sh"

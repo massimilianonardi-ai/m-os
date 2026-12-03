@@ -1,9 +1,11 @@
-if [ -n "${m_SHELL_ENV-}" ] && [ -r "$m_SHELL_ENV" ]
-then
-  . "$m_SHELL_ENV"
-fi
-
+ENV="${m_SHELL_ENV-}"
+export -- ENV
 unset m_SHELL_ENV
+
+if [ -n "$ENV" ] && [ -r "$ENV" ]
+then
+  . "$ENV"
+fi
 
 \unalias -a
 
