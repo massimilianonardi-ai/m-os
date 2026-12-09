@@ -22,11 +22,11 @@ newline_name='end
 '
 printf '%s\n' newline > "src/$newline_name"
 
-"$command_path" -s absolute src/file src/tree src/alias
+"$command_path" -a absolute src/file src/tree src/alias
 [ -L absolute/file ] && [ -L absolute/tree ] && [ -L absolute/alias ]
 [ "$(cat absolute/file)" = data ]
 [ "$(cat absolute/tree/sub/item)" = nested ]
-"$command_path" -sr relative/deep src/file src/tree "src/$newline_name"
+"$command_path" -r relative/deep src/file src/tree "src/$newline_name"
 [ -L relative/deep/file ] && [ -L relative/deep/tree ]
 [ "$(cat relative/deep/file)" = data ]
 [ "$(cat "relative/deep/$newline_name")" = newline ]
@@ -42,11 +42,19 @@ printf '%s\n' changed > hard/file
 printf '%s\n' changed > hard/tree/sub/item
 [ "$(cat src/tree/sub/item)" = changed ]
 mkdir other/file
-if "$command_path" -s other src/file; then exit 1; fi
+if "$command_path" -a other src/file; then exit 1; fi
 [ -d other/file ] && [ ! -e other/file/file ]
 if "$command_path" -h hard src/file; then exit 1; fi
 if "$command_path" -h src/tree/inside src/tree; then exit 1; fi
-if "$command_path" -hr invalid src/file; then exit 1; fi
-if "$command_path" -sh invalid src/file; then exit 1; fi
-if "$command_path" -s missing src/no-such-file; then exit 1; fi
+# Exactly one mode is required; the former -s interface is rejected.
+for options in -hr -ha -ar -rh -ah -ra -aa -hh -rr -s -sr; do
+  status=0
+  "$command_path" "$options" invalid src/file || status=$?
+  [ "$status" -eq 2 ]
+  [ ! -e invalid ]
+done
+status=0
+"$command_path" invalid src/file || status=$?
+[ "$status" -eq 2 ] && [ ! -e invalid ]
+if "$command_path" -a missing src/no-such-file; then exit 1; fi
 printf '%s\n' 'lntree tests: PASS'

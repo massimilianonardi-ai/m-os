@@ -2,7 +2,7 @@
 
 usage()
 {
-  printf '%s\n' 'usage: lntree -s [-r] DEST SOURCE...' '       lntree -h DEST SOURCE...' >&2
+  printf '%s\n' 'usage: lntree -h DEST SOURCE...' '       lntree -r DEST SOURCE...' '       lntree -a DEST SOURCE...' >&2
   exit 2
 }
 
@@ -79,17 +79,14 @@ hard_tree()
 )
 
 mode=
-relative=0
-while getopts shr opt; do
+while getopts hra opt; do
   case $opt in
-    s|h) [ -z "$mode" ] || usage; mode=$opt ;;
-    r) relative=1 ;;
+    h|r|a) [ -z "$mode" ] || usage; mode=$opt ;;
     *) usage ;;
   esac
 done
 shift "$((OPTIND - 1))"
 [ -n "$mode" ] && [ "$#" -ge 2 ] || usage
-[ "$relative" -eq 0 ] || [ "$mode" = s ] || usage
 
 [ -n "$1" ] || usage
 cwd=$(physical_dir .) || fail 'cannot resolve working directory'
@@ -112,9 +109,9 @@ for source do
   if [ -e "$dst" ] || [ -L "$dst" ]; then
     fail "destination exists: $dst"
   fi
-  if [ "$mode" = s ]; then
+  if [ "$mode" != h ]; then
     target=$src
-    if [ "$relative" -eq 1 ]; then
+    if [ "$mode" = r ]; then
       target=$(relative_path "$dest" "$src") || exit 1
       target=${target%"$newline"x}
       case $target in -*) target=./$target ;; esac

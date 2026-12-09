@@ -2,8 +2,9 @@ NAME
     lntree - create a directory of symbolic links or a hard-linked tree
 
 SYNOPSIS
-    lntree -s [-r] DEST SOURCE...
     lntree -h DEST SOURCE...
+    lntree -r DEST SOURCE...
+    lntree -a DEST SOURCE...
 
 DESCRIPTION
     Create DEST if necessary and add each existing SOURCE under its final
@@ -14,10 +15,10 @@ DESCRIPTION
     supported source.
 
 OPTIONS
-    -s  Create one symbolic link per source, without traversing directories.
-        Targets are absolute by default.
-    -r  With -s only, make targets relative to the actual destination
-        directory.
+    -a  Create one absolute symbolic link per source, without traversing
+        directories.
+    -r  Create one symbolic link per source with a target relative to the
+        actual destination directory, without traversing directories.
     -h  Create real directories recursively and hard links to regular files.
         Hidden entries and empty directories are included. Symbolic links
         encountered in the source are hard-linked as symbolic links using
@@ -26,7 +27,7 @@ OPTIONS
         are rejected in this mode. Directories use the caller's mkdir/umask
         semantics rather than copying source directory metadata.
 
-    Exactly one of -s and -h is required. Use -- to end options if needed.
+    Exactly one of -h, -r and -a is required. Use -- to end options if needed.
 
     Existing destination entries are not overwritten or merged. Hard-link
     mode rejects a destination within a source directory. Hard links need
@@ -41,8 +42,8 @@ OPTIONS
     during the operation.
 
 EXAMPLES
-    lntree -s /view/bin /software/bin/foo /software/bin/bar
-    lntree -sr ./view ./source/bin ./source/lib
+    lntree -a /view/bin /software/bin/foo /software/bin/bar
+    lntree -r ./view ./source/bin ./source/lib
     lntree -h ./cache ./source
 
 ENVIRONMENT
