@@ -1,0 +1,59 @@
+NAME
+    lntree - create a directory of symbolic links or a hard-linked tree
+
+SYNOPSIS
+    lntree -s [-r] DEST SOURCE...
+    lntree -h DEST SOURCE...
+
+DESCRIPTION
+    Create DEST if necessary and add each existing SOURCE under its final
+    pathname component. Multiple sources are accepted. Relative source
+    and destination operands are interpreted relative to the invocation
+    directory. Parent directories are resolved physically; final source
+    symbolic links are not dereferenced. The filesystem root is not a
+    supported source.
+
+OPTIONS
+    -s  Create one symbolic link per source, without traversing directories.
+        Targets are absolute by default.
+    -r  With -s only, make targets relative to the actual destination
+        directory.
+    -h  Create real directories recursively and hard links to regular files.
+        Hidden entries and empty directories are included. Symbolic links
+        encountered in the source are hard-linked as symbolic links using
+        POSIX ln -P, not traversed. Their stored targets remain unchanged
+        and can resolve differently in the new location. Other file types
+        are rejected in this mode. Directories use the caller's mkdir/umask
+        semantics rather than copying source directory metadata.
+
+    Exactly one of -s and -h is required. Use -- to end options if needed.
+
+    Existing destination entries are not overwritten or merged. Hard-link
+    mode rejects a destination within a source directory. Hard links need
+    a filesystem and permissions that support linking the source; there
+    is no automatic copy fallback. File contents, ownership and permissions
+    are shared by hard links. Do not use shared hard links for independent
+    mutable state.
+
+    Operations are sequential. A failure can leave directories and links
+    already created, including DEST; no rollback or synchronization is
+    performed. Do not concurrently modify the source or destination tree
+    during the operation.
+
+EXAMPLES
+    lntree -s /view/bin /software/bin/foo /software/bin/bar
+    lntree -sr ./view ./source/bin ./source/lib
+    lntree -h ./cache ./source
+
+ENVIRONMENT
+    No m-os-specific environment is required. Uses POSIX.1-2017 shell and
+    standard utilities only; command -p selects the standard utility path.
+    Can be invoked directly or through an initialized m environment.
+
+EXIT STATUS
+    0   All requested links were created.
+    1   Filesystem or source error.
+    2   Invalid invocation.
+
+TEST
+    sh .github/scripts/lntree-test.sh
